@@ -3,7 +3,7 @@ const assert = require('node:assert');
 
 const RoiCalculator = require('../client/roi-calculator');
 const { scoreLead } = require('../utils/leadScoring');
-const { REPORT_SCHEMA, buildRuleBasedReport, generateReport } = require('../utils/aiReport');
+const { REPORT_SCHEMA, buildRuleBasedReport, buildUserPrompt, generateReport } = require('../utils/aiReport');
 const llm = require('../utils/llm');
 
 // Minimal validator for the JSON-schema subset used by REPORT_SCHEMA
@@ -51,6 +51,21 @@ test('rule-based report matches the LLM schema', () => {
     validate(REPORT_SCHEMA, report);
     assert.strictEqual(report.use_cases.length, 3);
     assert.strictEqual(report.consultant_brief.engagement_fit, 'governance_sprint');
+});
+
+test('locked Data and Automation scores never reach the client-facing report or the model', () => {
+    const lockedScores = { ...scores, data: 41, automation: 33 }; // values no other field uses
+    const roi = RoiCalculator.calculate({ readiness: 55, orgSize: '51-200' });
+    const report = buildRuleBasedReport({ scores: lockedScores, overall: 55, profile: {}, roi });
+    const { consultant_brief: brief, ...clientFacing } = report;
+    const text = JSON.stringify(clientFacing);
+    assert.ok(!/\b(41|33)\b/.test(text), `locked score leaked: ${text}`);
+    assert.match(text, /Automation Readiness/); // still discussed, just without the number
+    assert.ok(brief.talking_points.some(p => p.includes('33/100')), 'internal brief keeps the numbers');
+
+    const prompt = buildUserPrompt({ scores: lockedScores, overall: 55, profile: {}, freeResponses: {}, roi });
+    assert.ok(!/\b(41|33)\/100/.test(prompt));
+    assert.match(prompt, /Automation Readiness: early-stage \(score locked\)/);
 });
 
 test('generateReport falls back to rules when no provider is configured', async () => {

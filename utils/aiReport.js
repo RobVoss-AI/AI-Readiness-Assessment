@@ -13,6 +13,10 @@ const DIMENSIONS = {
     governance: 'AI Governance & Data Protection'
 };
 
+// The results page hides these scores until the visitor unlocks full results,
+// so the client-facing report must never state them as numbers.
+const LOCKED_DIMENSIONS = ['data', 'automation'];
+
 const FREE_RESPONSE_LABELS = {
     strategy_open: 'Biggest strategic challenge or opportunity',
     ops_open: 'Operational processes to improve',
@@ -75,6 +79,7 @@ You receive one organization's assessment results: scores (0-100) across seven r
 What makes the report useful:
 - Ground every claim in the data provided. Quote or paraphrase their free-text answers when they exist; that is what makes the report feel personal. Do not invent facts about the organization (names, systems, headcount) that were not supplied.
 - Scores: 0-39 is early stage, 40-59 developing, 60-79 intermediate, 80+ advanced. Speak plainly about gaps without being alarmist.
+- Some dimensions are given only as a level (e.g. "developing") because the respondent has not unlocked those scores yet. Discuss them by level; never estimate or state a number for them.
 - executive_summary: 3-4 sentences a busy executive could forward to their board.
 - readiness_narrative: one paragraph on how the dimensions interact (e.g. strong technology held back by weak governance).
 - strengths: 2-3 items. gaps: 2-4 items, highest risk first.
@@ -105,6 +110,15 @@ function sanitizeFreeResponses(freeResponses) {
     return clean;
 }
 
+function levelFor(score) {
+    return score >= 80 ? 'advanced' : score >= 60 ? 'intermediate' : score >= 40 ? 'developing' : 'early-stage';
+}
+
+// "62/100" for an unlocked dimension, the level alone for a locked one
+function scoreLabel(key, score) {
+    return LOCKED_DIMENSIONS.includes(key) ? `${levelFor(score)} (score locked)` : `${score}/100`;
+}
+
 function overallFrom(scores) {
     const values = Object.values(scores);
     return values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : 0;
@@ -119,7 +133,7 @@ function buildUserPrompt({ scores, overall, profile, freeResponses, roi }) {
         '',
         `Overall readiness: ${overall}/100`,
         ...Object.entries(DIMENSIONS).map(([key, label]) =>
-            `- ${label}: ${scores[key] !== undefined ? scores[key] + '/100' : 'not answered'}`),
+            `- ${label}: ${scores[key] !== undefined ? scoreLabel(key, scores[key]) : 'not answered'}`),
         '',
         'Baseline time-savings estimate (from our ROI model):',
         `- ~${roi.current.weeklyHours} hours/week recoverable organization-wide at current readiness (~$${roi.current.annualValue.toLocaleString('en-US')}/year)`,
@@ -146,7 +160,10 @@ function buildRuleBasedReport({ scores, overall, profile, roi }) {
     const ranked = Object.entries(scores).sort(([, a], [, b]) => b - a);
     const strong = ranked.filter(([, s]) => s >= 60).slice(0, 3);
     const weak = ranked.filter(([, s]) => s < 60).reverse().slice(0, 4);
-    const level = overall >= 80 ? 'advanced' : overall >= 60 ? 'intermediate' : overall >= 40 ? 'developing' : 'early-stage';
+    const level = levelFor(overall);
+    const scoreOf = (k, s) => LOCKED_DIMENSIONS.includes(k)
+        ? `${/^[aeiou]/.test(levelFor(s)) ? 'An' : 'A'} ${levelFor(s)} score (unlock your full results to see it)`
+        : `A score of ${s}/100`;
     const industry = profile.industry || 'your industry';
     const hours = Math.max(1, Math.round(roi.current.weeklyHours / 3));
     const governanceWeak = (scores.governance ?? 100) < 60 || (scores.data ?? 100) < 60;
@@ -162,11 +179,11 @@ function buildRuleBasedReport({ scores, overall, profile, roi }) {
                 : 'Your scores are balanced across dimensions, which positions you to scale pilots quickly.'),
         strengths: strong.map(([k, s]) => ({
             title: DIMENSIONS[k],
-            detail: `A score of ${s}/100 gives you a foundation to build on for early AI initiatives.`
+            detail: `${scoreOf(k, s)} gives you a foundation to build on for early AI initiatives.`
         })),
         gaps: weak.map(([k, s]) => ({
             title: DIMENSIONS[k],
-            detail: `A score of ${s}/100 indicates this area needs focused development before AI can scale.`,
+            detail: `${scoreOf(k, s)} indicates this area needs focused development before AI can scale.`,
             risk_level: s < 40 ? 'high' : 'medium'
         })),
         use_cases: [
@@ -231,7 +248,8 @@ function buildRuleBasedReport({ scores, overall, profile, roi }) {
 }
 
 function cacheKeyFor(payload) {
-    return 'report:' + crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    // v2: locked scores no longer reach the client-facing report
+    return 'report:v2:' + crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
 
 /**
@@ -273,7 +291,9 @@ module.exports = {
     REPORT_SCHEMA,
     generateReport,
     buildRuleBasedReport,
+    buildUserPrompt,
     cacheKeyFor,
+    LOCKED_DIMENSIONS,
     sanitizeScores,
     overallFrom
 };

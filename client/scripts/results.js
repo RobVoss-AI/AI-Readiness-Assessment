@@ -544,6 +544,11 @@ function generateInsights() {
 
     const sortedSections = Object.entries(sectionScores).sort(([, a], [, b]) => b - a);
 
+    // Data and Automation numbers stay hidden here until the visitor unlocks full results
+    const isLocked = label => !isUnlocked && LOCKED_DIMENSIONS.includes(label.toLowerCase());
+    const scorePhrase = (label, score) => isLocked(label) ? 'score' : `score of ${score}%`;
+    const lockNote = label => isLocked(label) ? ' Unlock your full results to see the exact score.' : '';
+
     // Filter sections by score ranges
     const strongSections = sortedSections.filter(([, score]) => score >= 70);
     const weakSections = sortedSections.filter(([, score]) => score < 50);
@@ -559,7 +564,7 @@ function generateInsights() {
             type: 'strength',
             icon: '💪',
             title: `${strongest[0]} is Your Strong Foundation`,
-            description: `Your ${strongest[0].toLowerCase()} readiness score of ${strongest[1]}% represents a solid foundation. This strength can be leveraged to accelerate AI adoption across other domains.`
+            description: `Your ${strongest[0].toLowerCase()} readiness ${scorePhrase(...strongest)} represents a solid foundation. This strength can be leveraged to accelerate AI adoption across other domains.${lockNote(strongest[0])}`
         });
     }
 
@@ -570,7 +575,7 @@ function generateInsights() {
             type: 'weakness',
             icon: '⚠️',
             title: `${critical[0]} Requires Immediate Attention`,
-            description: `Your ${critical[0].toLowerCase()} score of ${critical[1]}% indicates a critical gap that needs strengthening before successful AI implementation. A <a href="https://calendly.com/robvoss-vossaiconsulting/30min" target="_blank" class="text-blue-600 hover:text-blue-800 underline">free 30-minute consultation with Voss AI Consulting</a> can help you quickly identify actionable solutions for this area.`
+            description: `Your ${critical[0].toLowerCase()} ${scorePhrase(...critical)} indicates a critical gap that needs strengthening before successful AI implementation. A <a href="https://calendly.com/robvoss-vossaiconsulting/30min" target="_blank" class="text-blue-600 hover:text-blue-800 underline">free 30-minute consultation with Voss AI Consulting</a> can help you quickly identify actionable solutions for this area.${lockNote(critical[0])}`
         });
     } else if (weakSections.length > 0) {
         // Regular weakness insight for scores under 50%
@@ -579,7 +584,7 @@ function generateInsights() {
             type: 'weakness',
             icon: '📉',
             title: `${weak[0]} Needs Strengthening`,
-            description: `Your ${weak[0].toLowerCase()} score of ${weak[1]}% suggests this area requires focused improvement to support AI success. Many of these challenges have straightforward solutions - consider a <a href="https://calendly.com/robvoss-vossaiconsulting/30min" target="_blank" class="text-blue-600 hover:text-blue-800 underline">free 30-minute consultation with Voss AI Consulting</a> to explore quick wins and actionable next steps.`
+            description: `Your ${weak[0].toLowerCase()} ${scorePhrase(...weak)} suggests this area requires focused improvement to support AI success. Many of these challenges have straightforward solutions - consider a <a href="https://calendly.com/robvoss-vossaiconsulting/30min" target="_blank" class="text-blue-600 hover:text-blue-800 underline">free 30-minute consultation with Voss AI Consulting</a> to explore quick wins and actionable next steps.${lockNote(weak[0])}`
         });
     }
 
@@ -624,6 +629,7 @@ function generateInsights() {
 function renderInsights() {
     const insights = generateInsights();
     const container = document.getElementById('dynamicInsights');
+    container.innerHTML = ''; // re-rendered on unlock to reveal the locked scores
 
     insights.forEach(insight => {
         const insightDiv = document.createElement('div');
@@ -785,6 +791,7 @@ function unlockFullResults() {
         radarChartInstance.destroy();
     }
     createRadarChart();
+    renderInsights();
 
     // Show success message
     setTimeout(() => {
