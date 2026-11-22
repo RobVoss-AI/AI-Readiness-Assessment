@@ -53,5 +53,3 @@ coverage/
 # Local Development
 localhost-*
 test-*
-# Vercel build output (copied from client/ by the vercel-build script)
-public/

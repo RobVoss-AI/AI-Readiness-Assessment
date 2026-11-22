@@ -1,6 +1,7 @@
 // server.js - Main backend server
 require('dotenv').config();
 
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -60,7 +61,8 @@ async function setupMiddleware() {
         return next();
     });
 
-    app.use(express.static('client'));
+    // Absolute path: on Vercel the function's working directory is not the repo root.
+    app.use(express.static(path.join(__dirname, 'client')));
 
 
     // Session management with Redis (fallback to memory store)
