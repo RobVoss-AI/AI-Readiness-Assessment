@@ -422,7 +422,10 @@ function initRoiCalculator() {
     update();
 }
 
-document.getElementById('downloadReport').addEventListener('click', () => window.print());
+// Wired here, not inline: the Express CSP blocks inline event handlers.
+['downloadReport', 'downloadReportCta'].forEach(id =>
+    document.getElementById(id).addEventListener('click', () => window.print()));
+document.getElementById('roiForm').addEventListener('submit', e => e.preventDefault());
 
 // Global variables for unlock functionality
 let isUnlocked = false;
