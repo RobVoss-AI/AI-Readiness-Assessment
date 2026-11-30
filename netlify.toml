@@ -1,6 +1,7 @@
 [build]
   # No build process needed for static files
-  publish = "."
+  # The pages live in client/ (server.js serves the same folder)
+  publish = "client"
   
 [build.environment]
   NODE_ENV = "production"
